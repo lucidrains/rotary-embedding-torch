@@ -157,7 +157,9 @@ if TRITON_AVAILABLE:
         l_i = tl.zeros([BLOCK_M], dtype=tl.float32)
         acc = tl.zeros([BLOCK_M, BLOCK_DMODEL], dtype=tl.float32)
 
-        for start_n in range(0, N_CTX_K, BLOCK_N):
+        # Skip key blocks strictly beyond the last query in this causal tile.
+        end_n = tl.minimum(N_CTX_K, (start_m + 1) * BLOCK_M) if IS_CAUSAL else N_CTX_K
+        for start_n in range(0, end_n, BLOCK_N):
             offs_n_curr = start_n + offs_n
 
             k_ptrs = K + k_offset + offs_n_curr[None, :] * stride_kn + offs_k[:, None] * stride_kk

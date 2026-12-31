@@ -228,3 +228,20 @@ def test_flash_attn_with_rotary_gqa(seq_len, is_causal):
     )
 
     assert_allclose(out_triton, out_ref)
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason = 'CUDA not available')
+@pytest.mark.parametrize('q_len, k_len', [(77, 153), (153, 77)])
+def test_causal_attention_partial_tiles(q_len, k_len):
+    q = torch.randn(1, 4, q_len, 64, device = 'cuda')
+    k = torch.randn(1, 2, k_len, 64, device = 'cuda')
+    v = torch.randn_like(k)
+
+    # Identity rotation lets the reference broadcast over both sequence lengths.
+    cos = torch.ones(1, 1, max(q_len, k_len), 32, device = 'cuda')
+    sin = torch.zeros_like(cos)
+    out = get_flash_attention_fused()(q, k, v, cos, sin, is_causal = True)
+    ref = get_flash_attention_fused(force_reference = True)(
+        q, k, v, cos[:, :, :1], sin[:, :, :1], is_causal = True
+    )
+
+    assert_allclose(out, ref)
